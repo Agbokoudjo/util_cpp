@@ -1,0 +1,640 @@
+/*!
+ * This file is part of the project by AGBOKOUDJO Franck.
+ *
+ * (c) AGBOKOUDJO Franck <internationaleswebservices@gmail.com>
+ * Phone: +229 01 67 25 18 86
+ * LinkedIn: https://www.linkedin.com/in/internationales-web-apps-services-120520193/
+ * Github: https://github.com/Agbokoudjo/
+ * Company: INTERNATIONALES WEB APPS & SERVICES
+ *
+ * For more information, please feel free to contact the author.
+ */
+
+#include "Fraction.h"
+#include "math.h"
+//constructeur par default
+template<typename N,typename D>
+Fraction<N,D>::Fraction() {
+	this->m_num=new N(0);
+	this->m_deno=new D(1) ;
+}
+template<typename N,typename D>
+Fraction<N,D>::Fraction(N const& val){
+    this->m_num=new N(val);
+	this->m_deno=new D(1) ;
+} 
+
+template<typename N,typename D>
+Fraction<N,D>::Fraction(std::string const& chaine){
+	throw std::logic_error("the construct function is not implemented");
+}
+
+template<typename N, typename D>
+void Fraction<N,D>::m_checkdeno(D const &deno) {
+    if (deno == 0) {
+        throw std::domain_error(
+            "The denominator " + std::to_string(deno) + " must not be zero"
+        );
+    }
+}
+
+template<typename N, typename D>
+void Fraction<N,D>::m_normalize() {
+    auto deno = *(this->m_deno);
+    auto num  = *(this->m_num);
+
+    if (deno < 0) {
+        *(this->m_deno) = -deno;
+        *(this->m_num)  = -num;
+    }
+}
+
+// template<typename N, typename D>
+// void Fraction<N,D>::m_simplify() {
+//     using CommonType = std::common_type_t<N,D>;
+//     CommonType n = static_cast<CommonType>(*(this->m_num));
+//     CommonType d = static_cast<CommonType>(*(this->m_den));
+//     CommonType g = std::gcd(n, d);
+//     num = static_cast<N>(n / g);
+//     den = static_cast<D>(d / g);
+// }
+
+template<typename N, typename D>
+void Fraction<N,D>::m_simplify() {
+    auto num  = *(this->m_num);
+    auto deno = *(this->m_deno);
+
+    if (deno == 0) {
+        throw std::domain_error("Denominator cannot be zero in simplify().");
+    }
+
+    // Cas où on travaille avec Boost::cpp_int
+    if constexpr (std::is_same_v<N, boost::multiprecision::cpp_int> ||
+                  std::is_same_v<D, boost::multiprecision::cpp_int>) {
+        
+        auto g = IWASMath::pgcd_boost(boost::multiprecision::cpp_int(num),
+                            boost::multiprecision::cpp_int(deno));
+
+        num  /= g;
+        deno /= g;
+    }
+    // Cas général (int, long long, etc.)
+    else {
+        auto g = IWASMath::pgcd_two(num, deno);
+
+        num  /= g;
+        deno /= g;
+    }
+
+    *(this->m_deno) = deno;
+    *(this->m_num)= num;
+
+    this->m_normalize();
+}
+
+template<typename N, typename D>
+Fraction<N,D>::Fraction(N const& num, D const& deno) {
+    // Vérifie que le dénominateur n’est pas nul
+    this->m_checkdeno(deno);
+
+    // Alloue et initialise les attributs
+    this->m_num  = new N(num);
+    this->m_deno = new D(deno);
+
+    // Simplifie automatiquement la fraction
+    this->m_simplify();
+}
+
+template<typename N, typename D>
+Fraction<N,D>& Fraction<N,D>::operator=(Fraction<N,D> const& af) {
+    if(this != &af){
+        delete m_deno;
+        delete m_num;
+
+        this->m_num  = new N(*af.m_num);   // copie la valeur
+        this->m_deno = new D(*af.m_deno);  // copie la valeur
+    }
+    return *this ;
+}
+
+template<typename N, typename D>
+Fraction<N,D>& Fraction<N,D>::operator=(Fraction<N,D>&& other) noexcept{
+    if (this != &other) {
+        delete m_num;
+        delete m_deno;
+
+        this->m_num  = other.m_num;
+        this->m_deno = other.m_deno;
+
+        other.m_num = nullptr;
+        other.m_deno = nullptr;
+    }
+    return *this;
+}
+
+template<typename N, typename D>
+Fraction<N,D>::Fraction(Fraction<N,D>&& other) noexcept{
+    this->m_num  = other.m_num;
+    this->m_deno = other.m_deno;
+
+    other.m_num = nullptr;
+    other.m_deno = nullptr;
+}
+
+template<typename N, typename D>
+Fraction<N,D>::~Fraction() {
+    delete m_num;
+    delete m_deno;
+}
+
+template<typename N, typename D>
+Fraction<N,D>& Fraction<N,D>::operator+=(Fraction<N,D> const& add) {
+    // Calcul du nouveau numérateur et dénominateur
+    *(this->m_num) = (*(this->m_num) * *(add.m_deno)) + (*(this->m_deno) * *(add.m_num));
+    *(this->m_deno) = *(this->m_deno) * *(add.m_deno);
+
+    // Simplification automatique après l’opération
+    this->m_simplify();
+
+    return *this;
+}
+
+template<typename N, typename D>
+Fraction<N,D>& Fraction<N,D>::operator -=(Fraction<N,D> const& sub) {
+    // Calcul du nouveau numérateur et dénominateur
+    *(this->m_num) = (*(this->m_num) * *(sub.m_deno)) - (*(this->m_deno) * *(sub.m_num));
+    *(this->m_deno) = *(this->m_deno) * *(sub.m_deno);
+
+    // Simplification automatique après l’opération
+    this->m_simplify();
+
+    return *this;
+}
+
+template<typename N, typename D>
+Fraction<N,D>& Fraction<N,D>::operator *=(Fraction<N,D> const& mult) {
+    // Calcul du nouveau numérateur et dénominateur
+    *(this->m_num) = (*(this->m_num) *  *(mult.m_num));
+    *(this->m_deno) = *(this->m_deno) *  *(mult.m_deno);
+
+    // Simplification automatique après l’opération
+    this->m_simplify();
+
+    return *this;
+}
+
+template<typename N, typename D>
+Fraction<N,D>& Fraction<N,D>::operator /=(Fraction<N,D> const& div) {
+
+    this->m_checkdeno(div.m_num);
+
+    // Calcul du nouveau numérateur et dénominateur
+    *(this->m_num) = (*(this->m_num) *  *(div.m_deno));
+    *(this->m_deno) = *(this->m_deno) *  *(div.m_num);
+
+    // Simplification automatique après l’opération
+    this->m_simplify();
+
+    return *this;
+}
+
+template<typename N, typename D>
+Fraction<N,D> Fraction<N,D>::pow(int const& n) const {
+    using boost::multiprecision::cpp_int;
+
+    if (*(this->m_num) == 0 && n <= 0) {
+        throw std::domain_error("0 cannot be raised to zero or negative power.");
+    }
+
+    if (n == 0) return Fraction<N,D>(1, 1); // any number^0 = 1
+
+    // Détecter si on dépasse la taille standard
+    bool use_boost =false ;
+        // Cas où on travaille avec Boost::cpp_int
+    if constexpr (std::is_same_v<N, boost::multiprecision::cpp_int> ||
+                  std::is_same_v<D, boost::multiprecision::cpp_int>) {
+        // Calcul avec Boost pour grands nombres
+        cpp_int num_tmp = *(this->m_num);
+        cpp_int deno_tmp = *(this->m_deno);
+
+        if (n > 0) {
+            num_tmp = boost::multiprecision::pow(num_tmp, n);
+            deno_tmp = boost::multiprecision::pow(deno_tmp, n);
+        } else {
+            int n_abs = -n;
+            cpp_int num_orig = num_tmp;
+            cpp_int deno_orig = deno_tmp;
+            num_tmp = boost::multiprecision::pow(deno_orig, n_abs);
+            deno_tmp = boost::multiprecision::pow(num_orig, n_abs);
+        }
+
+        Fraction<N,D> result(static_cast<N>(num_tmp), static_cast<D>(deno_tmp));
+        result.m_simplify(); // simplification avec pgcd_boost
+        return result;
+    }
+    else{
+        // Calcul standard pour petits nombres
+        N num_tmp = 1;
+        D deno_tmp = 1;
+        auto base_num = *(this->m_num);
+        auto base_deno = *(this->m_deno);
+
+        if (n > 0) {
+            num_tmp = std::pow(base_num, n);
+            deno_tmp = std::pow(base_deno, n);
+        } else {
+            auto n_abs = -n;
+            num_tmp = std::pow(base_deno, n_abs);
+            deno_tmp = std::pow(base_num, n_abs);
+        }
+
+        Fraction<N,D> result(static_cast<N>(num_tmp), static_cast<D>(deno_tmp));
+        result.m_simplify(); // simplification standard
+        return result;
+    }
+}
+
+template<typename N, typename D>
+Fraction<N,D> Fraction<N,D>::inverse() const {
+    if (*(this->m_num) == 0) {
+        throw std::domain_error("Cannot invert a fraction with numerator = 0");
+    }
+
+    // Inverser num et déno
+    Fraction<N,D> inv(*(this->m_deno), *(this->m_num));
+
+    // Normaliser le signe (si le dénominateur devient négatif)
+    inv.m_normalize();
+
+    return inv;
+}
+
+template<typename N, typename D>
+bool Fraction<N,D>::strictInequalityLessThan(Fraction<N,D> const& other) const {
+    return (*(this->m_num)) * (*(other.m_deno)) < (*(other.m_num)) * (*(this->m_deno));
+}
+
+template<typename N, typename D>
+bool Fraction<N,D>::strictInequalityGreaterThan(Fraction<N,D> const& other) const {
+    return (*(this->m_num)) * (*(other.m_deno)) > (*(other.m_num)) * (*(this->m_deno));
+}
+
+template<typename N, typename D>
+bool Fraction<N,D>::inequalityLessOrEqual(Fraction<N,D> const& other) const {
+    return (*(this->m_num)) * (*(other.m_deno)) <= (*(other.m_num)) * (*(this->m_deno));
+}
+
+template<typename N, typename D>
+bool Fraction<N,D>::inequalityGreaterOrEqual(Fraction<N,D> const& other) const {
+    return (*(this->m_num)) * (*(other.m_deno)) >= (*(other.m_num)) * (*(this->m_deno));
+}
+
+template<typename N, typename D>
+bool Fraction<N,D>::equality(Fraction<N,D> const& other) const {
+    return (*(this->m_num)) * (*(other.m_deno)) == (*(other.m_num)) * (*(this->m_deno));
+}
+
+template<typename N, typename D>
+bool Fraction<N,D>::inequalityNotEqual(Fraction<N,D> const& other) const {
+    return !this->equality(other);
+}
+
+template<typename N1, typename D1, typename N2, typename D2>
+Fraction<std::common_type_t<N1, D1, N2, D2>, 
+         std::common_type_t<N1, D1, N2, D2>>
+operator+(Fraction<N1, D1> const& f1, Fraction<N2, D2> const& f2) {
+    using CT = std::common_type_t<N1, D1, N2, D2>;
+
+    // copie de f1 convertie dans le type commun
+    Fraction<CT, CT> result(f1);
+
+    // ajout de f2 (après conversion implicite ou explicite)
+    result += Fraction<CT, CT>(f2);
+
+    return result;
+}
+
+template<typename N1, typename D1, typename N2, typename D2>
+Fraction<std::common_type_t<N1,D1,N2,D2>, 
+         std::common_type_t<N1,D1,N2,D2>>
+operator-(Fraction<N1,D1> const& sub1, Fraction<N2,D2> const& sub2){
+
+     using CT = std::common_type_t<N1, D1, N2, D2>;
+
+    // copie de f1 convertie dans le type commun
+    Fraction<CT, CT> result_sub(sub1);
+
+    // ajout de f2 (après conversion implicite ou explicite)
+    result_sub -= Fraction<CT, CT>(sub2);
+
+    return result_sub;
+}
+
+template<typename N1, typename D1, typename N2, typename D2>
+Fraction<std::common_type_t<N1,D1,N2,D2>, 
+         std::common_type_t<N1,D1,N2,D2>>
+operator*(Fraction<N1,D1> const& mul1, Fraction<N2,D2> const& mul2){
+
+     using CT = std::common_type_t<N1, D1, N2, D2>;
+
+    // copie de f1 convertie dans le type commun
+    Fraction<CT, CT> result_mult(mul1);
+
+    // ajout de f2 (après conversion implicite ou explicite)
+    result_mult *= Fraction<CT, CT>(mul2);
+
+    return result_mult;
+}
+
+template<typename N1, typename D1, typename N2, typename D2>
+Fraction<std::common_type_t<N1,D1,N2,D2>, 
+        std::common_type_t<N1,D1,N2,D2>>
+operator/(Fraction<N1,D1> const& div1, Fraction<N2,D2> const& div2){
+
+     using CT = std::common_type_t<N1, D1, N2, D2>;
+
+    // copie de f1 convertie dans le type commun
+    Fraction<CT, CT> result_div(div1);
+
+    // ajout de f2 (après conversion implicite ou explicite)
+    result_div /= Fraction<CT, CT>(div2);
+
+    return result_div;
+}
+
+template<typename N, typename D, typename T>
+Fraction<std::common_type_t<N,D,T>, 
+          std::common_type_t<N,D,T>>
+operator+(Fraction<N,D> const& add1, T const& som){
+    
+     using CT = std::common_type_t<N, D,T>;
+
+    // copie de f1 convertie dans le type commun
+    Fraction<CT, CT> result_som(add1);
+
+    // ajout de f2 (après conversion implicite ou explicite)
+    result_som += Fraction<CT, CT>(som,1);
+
+    return result_som;
+}
+
+template<typename N, typename D, typename T>
+Fraction<std::common_type_t<N,D,T>, 
+         std::common_type_t<N,D,T>>
+operator+(T const& sominvers, Fraction<N,D> const& add1){
+
+      using CT = std::common_type_t<N,D,T>;
+
+    Fraction<CT, CT> result_som_invers(sominvers);
+
+    result_som_invers += Fraction<CT, CT>(add1);
+
+    return result_som_invers ;
+}
+
+template<typename N, typename D, typename T>
+Fraction<std::common_type_t<N,D,T>, std::common_type_t<N,D,T>>
+operator-(T const& dif, Fraction<N,D> const& sub1){
+
+    using CT = std::common_type_t<N,D,T>;
+
+    Fraction<CT, CT> result_dif(dif);
+
+    result_dif -= Fraction<CT, CT>(sub1);
+
+    return result_dif ;
+}
+
+template<typename N, typename D, typename T>
+Fraction<std::common_type_t<N,D,T>, std::common_type_t<N,D,T>>
+operator-(Fraction<N,D> const& sub1, T const& dif){
+
+    using CT = std::common_type_t<N,D,T>;
+
+    Fraction<CT, CT> result_dif_invers(sub1);
+
+    result_dif_invers -= Fraction<CT, CT>(dif);
+
+    return result_dif_invers ;
+}
+
+template<typename N, typename D, typename T>
+Fraction<std::common_type_t<N,D,T>, std::common_type_t<N,D,T>>
+operator*(Fraction<N,D> const& mult1, T const& fois2){
+
+    using CT = std::common_type_t<N, D,T>;
+
+    Fraction<CT, CT> result_multi(mult1);
+
+    result_multi *= Fraction<CT, CT>(fois2);
+
+    return result_multi ;
+}
+
+template<typename N, typename D, typename T>
+Fraction<std::common_type_t<N,D,T>, std::common_type_t<N,D,T>>
+operator*(T const& fois2, Fraction<N,D> const& mult1){
+
+    using CT = std::common_type_t<N, D,T>;
+
+    Fraction<CT, CT> result_multi_invers(fois2);
+
+    result_multi_invers *= Fraction<CT, CT>(mult1);
+
+    return result_multi_invers ;
+}
+
+template<typename N, typename D, typename T>
+Fraction<std::common_type_t<N,D,T>, std::common_type_t<N,D,T>>
+operator/(Fraction<N,D> const& divi2, T const& rap2){
+
+    using CT = std::common_type_t<N, D,T>;
+
+    Fraction<CT, CT> result_div_invers(divi2);
+
+    result_div_invers /= Fraction<CT, CT>(rap2);
+
+    return result_div_invers ;
+}
+
+template<typename N, typename D, typename T>
+Fraction<std::common_type_t<N,D,T>, std::common_type_t<N,D,T>>
+operator/(T const& d1, Fraction<N,D> const& divi2){
+
+    using CT = std::common_type_t<N, D,T>;
+
+    Fraction<CT, CT> result_divi(d1);
+
+    result_divi /= Fraction<CT, CT>(divi2);
+
+    return result_divi ;
+}
+
+template<typename N1, typename D1, typename N2, typename D2>
+bool operator==(Fraction<N1,D1> const& f1, Fraction<N2,D2> const& f2) {
+    using CT = std::common_type_t<N1,D1,N2,D2>;
+
+    Fraction<CT,CT> left(f1);
+    Fraction<CT,CT> right(f2);
+
+    return left.equality(right);
+}
+
+
+template<typename N, typename D, typename T>
+bool operator==(Fraction<N,D> const& f1, T const& in1) {
+    using CT = std::common_type_t<N, D, T>;
+
+    Fraction<CT, CT> convert_f1(f1);      // conversion de f1 dans le type commun
+    Fraction<CT, CT> convert_in1(in1);    // conversion de in1 dans une fraction
+
+    return convert_f1.equality(convert_in1);
+}
+
+
+template<typename N, typename D, typename T>
+bool operator ==(T const& ins1, Fraction<N,D> const& f1) {
+    using CT = std::common_type_t<N,D,T>;
+
+    Fraction<CT,CT> left(ins1);  // ins1 devient une fraction ins1/1
+    Fraction<CT,CT> right(f1);      // conversion de f1 dans le type commun
+
+    return left.equality(right);
+}
+
+template<typename N1, typename D1, typename N2, typename D2>
+bool operator!=(Fraction<N1,D1> const& c1, Fraction<N2,D2> const& c2) {
+    return !(c1 == c2);
+}
+
+template<typename N, typename D, typename T>
+bool operator!=(Fraction<N,D> const& c1, T const& div1) {
+    using CT = std::common_type_t<N, D, T>;
+
+    Fraction<CT, CT> f1(c1);     // conversion de la fraction
+    Fraction<CT, CT> f2(div1);   // conversion du scalaire en fraction
+
+    return !(f1 == f2); // on réutilise operator==
+}
+
+
+template<typename N, typename D, typename T>
+bool operator!=(T const& div1, Fraction<N,D> const& c1) {
+    using CT = std::common_type_t<N, D, T>;
+
+    Fraction<CT, CT> f1(div1);   // conversion du scalaire
+    Fraction<CT, CT> f2(c1);     // conversion de la fraction
+
+    return !(f1 == f2); // on réutilise operator==
+}
+
+template<typename N1, typename D1, typename N2, typename D2>
+bool operator<(Fraction<N1,D1> const& f1, Fraction<N2,D2> const& f2) {
+    using CT = std::common_type_t<N1, D1, N2, D2>;
+
+    Fraction<CT,CT> left(f1);
+    Fraction<CT,CT> right(f2);
+
+    return left.strictInequalityLessThan(right);
+}
+
+template<typename N, typename D, typename T>
+bool operator<(Fraction<N,D> const& d1, T const& ins2) {
+    using CT = std::common_type_t<N, D, T>;
+
+    Fraction<CT,CT> left(d1);   // convertir la fraction dans le type commun
+    Fraction<CT,CT> right(ins2); // construire une fraction ins2/1
+
+    return left.strictInequalityLessThan(right);
+}
+
+template<typename N, typename D, typename T>
+bool operator<(T const& ins2, Fraction<N,D> const& d1) {
+    using CT = std::common_type_t<N, D, T>;
+
+    Fraction<CT,CT> left(ins2); // ins2/1
+    Fraction<CT,CT> right(d1);
+
+    return left.strictInequalityLessThan(right);
+}
+
+
+template<typename N1, typename D1, typename N2, typename D2>
+bool operator>(Fraction<N1,D1> const& w1, Fraction<N2,D2> const& w2) {
+    using CT = std::common_type_t<N1, D1, N2, D2>;
+
+    Fraction<CT,CT> left(w1);
+    Fraction<CT,CT> right(w2);
+
+    return left.inequalityGreaterOrEqual(right);
+}
+
+
+// Fraction > T
+template<typename N, typename D, typename T>
+bool operator>(Fraction<N,D> const& w1, T const& ins2) {
+    using CT = std::common_type_t<N, D, T>;
+    Fraction<CT, CT> left(w1);
+    Fraction<CT, CT> right(ins2);
+    return left.inequalityGreaterOrEqual(right);
+}
+
+// T > Fraction
+template<typename N, typename D, typename T>
+bool operator>(T const& ins2, Fraction<N,D> const& w1) {
+    using CT = std::common_type_t<N, D, T>;
+    Fraction<CT, CT> left(ins2);
+    Fraction<CT, CT> right(w1);
+    return left.inequalityGreaterOrEqual(right);
+}
+
+// -----------------------------
+// Fraction <= Fraction / T
+// -----------------------------
+template<typename N1, typename D1, typename N2, typename D2>
+bool operator<=(Fraction<N1,D1> const& f1, Fraction<N2,D2> const& f2) {
+    return !(f1 > f2);
+}
+
+template<typename N, typename D, typename T>
+bool operator<=(Fraction<N,D> const& f1, T const& scalar) {
+    return !(f1 > scalar);
+}
+
+template<typename N, typename D, typename T>
+bool operator<=(T const& scalar, Fraction<N,D> const& f1) {
+    return !(scalar > f1);
+}
+
+// -----------------------------
+// Fraction >= Fraction / T
+// -----------------------------
+template<typename N1, typename D1, typename N2, typename D2>
+bool operator>=(Fraction<N1,D1> const& f1, Fraction<N2,D2> const& f2) {
+    return !(f1 < f2);
+}
+
+template<typename N, typename D, typename T>
+bool operator>=(Fraction<N,D> const& f1, T const& scalar) {
+    return !(f1 < scalar);
+}
+
+template<typename N, typename D, typename T>
+bool operator>=(T const& scalar, Fraction<N,D> const& f1) {
+    return !(scalar < f1);
+}
+
+template<typename N, typename D>
+void Fraction<N,D>::print(std::ostream& out) const {
+    if(this->getDeno() ==1){
+        out <<this->getNum();
+    }else{
+        out <<this->getNum()<<'/'<<this->getDeno();
+    }
+}
+
+template<typename N, typename D>
+std::ostream& operator<<(std::ostream& flux, Fraction<N,D> const& fract){
+     fract.print(flux);
+    return flux;
+}
